@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>数据导出</title>
+</head>
+<body>
+    <div layout:fragment="page-title">数据导出</div>
+    
+    <div layout:fragment="content">
+        <div class="export-grid">
+            <div class="export-card">
+                <div class="export-icon"><i class="fas fa-user-graduate"></i></div>
+                <h3>学生信息</h3>
+                <p>导出所有学生的基本信息，包括学号、姓名、班级等</p>
+                <a th:href="@{/export/students}" class="btn btn-primary btn-block">
+                    <i class="fas fa-download"></i> 导出Excel
+                </a>
+            </div>
+            
+            <div class="export-card">
+                <div class="export-icon"><i class="fas fa-book"></i></div>
+                <h3>课程信息</h3>
+                <p>导出所有课程信息，包括课程代码、名称、学分等</p>
+                <a th:href="@{/export/courses}" class="btn btn-primary btn-block">
+                    <i class="fas fa-download"></i> 导出Excel
+                </a>
+            </div>
+            
+            <div class="export-card">
+                <div class="export-icon"><i class="fas fa-chart-line"></i></div>
+                <h3>成绩信息</h3>
+                <p>导出所有成绩记录，包括学生、课程、分数等</p>
+                <a th:href="@{/export/scores}" class="btn btn-primary btn-block">
+                    <i class="fas fa-download"></i> 导出Excel
+                </a>
+            </div>
+        </div>
+        
+        <div class="page-card" style="margin-top: 24px;">
+            <h3 style="margin-bottom: 16px;"><i class="fas fa-info-circle" style="color: var(--info);"></i> 导出说明</h3>
+            <ul class="tips-list">
+                <li>导出文件格式为 Excel (.xlsx)</li>
+                <li>文件名包含导出日期，便于管理</li>
+                <li>导出操作会记录在操作日志中</li>
+                <li>大量数据导出可能需要一些时间，请耐心等待</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

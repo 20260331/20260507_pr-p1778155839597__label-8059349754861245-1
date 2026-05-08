@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>首页</title>
+</head>
+<body>
+    <div layout:fragment="page-title">首页概览</div>
+    
+    <div layout:fragment="content">
+        <div class="welcome-banner">
+            <div class="welcome-content">
+                <div class="welcome-text">
+                    <h1 th:text="'👋 你好，' + (${user.realName} != null ? ${user.realName} : ${user.username}) + '！'">👋 你好，用户！</h1>
+                    <p>欢迎使用智慧校园学生管理系统，祝你今天工作顺利！</p>
+                </div>
+                <div class="welcome-illustration">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stats-row">
+            <div class="stat-card gradient-purple">
+                <div class="stat-icon"><i class="fas fa-user-graduate"></i></div>
+                <div class="stat-content">
+                    <div class="stat-value" th:text="${studentCount}">0</div>
+                    <div class="stat-label">学生总数</div>
+                </div>
+            </div>
+            <div class="stat-card gradient-blue">
+                <div class="stat-icon"><i class="fas fa-book-open"></i></div>
+                <div class="stat-content">
+                    <div class="stat-value" th:text="${courseCount}">0</div>
+                    <div class="stat-label">开设课程</div>
+                </div>
+            </div>
+            <div class="stat-card gradient-green">
+                <div class="stat-icon"><i class="fas fa-chalkboard-teacher"></i></div>
+                <div class="stat-content">
+                    <div class="stat-value" th:text="${teacherCount}">0</div>
+                    <div class="stat-label">教师人数</div>
+                </div>
+            </div>
+            <div class="stat-card gradient-orange">
+                <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+                <div class="stat-content">
+                    <div class="stat-value" th:text="${avgScore}">-</div>
+                    <div class="stat-label">平均成绩</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 图表区域 -->
+        <div class="charts-section" th:if="${user.role ne 'STUDENT'}">
+            <h3 class="section-title"><i class="fas fa-chart-pie"></i> 数据分析</h3>
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h4>成绩分布</h4>
+                        <span class="chart-subtitle">按等级统计</span>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="scoreDistributionChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h4>及格率</h4>
+                        <span class="chart-subtitle">期末考试统计</span>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="passRateChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="quick-section" th:if="${user.role ne 'STUDENT'}">
+            <h3 class="section-title"><i class="fas fa-bolt"></i> 快捷操作</h3>
+            <div class="quick-grid">
+                <a th:href="@{/students/add}" class="quick-card" th:if="${user.role eq 'ADMIN'}">
+                    <div class="quick-icon purple"><i class="fas fa-user-plus"></i></div>
+                    <span>添加学生</span>
+                </a>
+                <a th:href="@{/courses/add}" class="quick-card">
+                    <div class="quick-icon blue"><i class="fas fa-plus-circle"></i></div>
+                    <span>添加课程</span>
+                </a>
+                <a th:href="@{/scores/input}" class="quick-card">
+                    <div class="quick-icon green"><i class="fas fa-edit"></i></div>
+                    <span>录入成绩</span>
+                </a>
+                <a th:href="@{/export}" class="quick-card">
+                    <div class="quick-icon orange"><i class="fas fa-download"></i></div>
+                    <span>数据导出</span>
+                </a>
+                <a th:href="@{/scores/analysis}" class="quick-card">
+                    <div class="quick-icon pink"><i class="fas fa-chart-bar"></i></div>
+                    <span>成绩分析</span>
+                </a>
+                <a th:href="@{/enrollments}" class="quick-card">
+                    <div class="quick-icon cyan"><i class="fas fa-clipboard-check"></i></div>
+                    <span>选课管理</span>
+                </a>
+            </div>
+        </div>
+        
+        <div class="quick-section" th:if="${user.role eq 'STUDENT'}">
+            <h3 class="section-title"><i class="fas fa-bolt"></i> 快捷操作</h3>
+            <div class="quick-grid">
+                <a th:href="@{/enrollments/available}" class="quick-card">
+                    <div class="quick-icon blue"><i class="fas fa-hand-pointer"></i></div>
+                    <span>选择课程</span>
+                </a>
+                <a th:href="@{/enrollments}" class="quick-card">
+                    <div class="quick-icon green"><i class="fas fa-list-alt"></i></div>
+                    <span>我的选课</span>
+                </a>
+                <a th:href="@{/scores/my}" class="quick-card">
+                    <div class="quick-icon orange"><i class="fas fa-star"></i></div>
+                    <span>查看成绩</span>
+                </a>
+            </div>
+        </div>
+        
+        <!-- Chart.js -->
+        <script th:src="@{/webjars/chart.js/4.4.1/dist/chart.umd.js}"></script>
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                // 成绩分布图表
+                const distributionCtx = document.getElementById('scoreDistributionChart');
+                if (distributionCtx) {
+                    loadScoreDistribution(distributionCtx);
+                }
+                
+                // 及格率图表
+                const passRateCtx = document.getElementById('passRateChart');
+                if (passRateCtx) {
+                    loadPassRate(passRateCtx);
+                }
+            });
+            
+            // 加载成绩分布数据
+            function loadScoreDistribution(ctx) {
+                fetch('/api/dashboard/score-distribution')
+                    .then(response => response.json())
+                    .then(result => {
+                        if (result.code === 200 && result.data) {
+                            renderDistributionChart(ctx, result.data);
+                        } else {
+                            renderEmptyChart(ctx, '暂无成绩数据');
+                        }
+                    })
+                    .catch(err => {
+                        console.error('加载成绩分布失败:', err);
+                        renderEmptyChart(ctx, '加载失败');
+                    });
+            }
+            
+            // 渲染成绩分布饼图
+            function renderDistributionChart(ctx, data) {
+                // 等级颜色映射
+                const gradeColors = {
+                    'A': '#10b981',  // 绿色 - 优秀
+                    'B': '#3b82f6',  // 蓝色 - 良好
+                    'C': '#f59e0b',  // 橙色 - 中等
+                    'D': '#8b5cf6',  // 紫色 - 及格
+                    'F': '#ef4444'   // 红色 - 不及格
+                };
+                
+                const gradeLabels = {
+                    'A': '优秀(90-100)',
+                    'B': '良好(80-89)',
+                    'C': '中等(70-79)',
+                    'D': '及格(60-69)',
+                    'F': '不及格(<60)'
+                };
+                
+                // 处理数据
+                const labels = [];
+                const values = [];
+                const colors = [];
+                
+                // 按等级顺序排列
+                ['A', 'B', 'C', 'D', 'F'].forEach(grade => {
+                    const item = data.find(d => d.grade_level === grade || d.gradeLevel === grade);
+                    if (item) {
+                        labels.push(gradeLabels[grade] || grade);
+                        values.push(item.count || item.cnt || 0);
+                        colors.push(gradeColors[grade]);
+                    }
+                });
+                
+                // 如果没有数据
+                if (values.length === 0 || values.every(v => v === 0)) {
+                    renderEmptyChart(ctx, '暂无成绩数据');
+                    return;
+                }
+                
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: colors,
+                            borderWidth: 2,
+                            borderColor: '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    padding: 15,
+                                    usePointStyle: true,
+                                    font: { size: 12 }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                        const percentage = ((context.raw / total) * 100).toFixed(1);
+                                        return context.label + ': ' + context.raw + '人 (' + percentage + '%)';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // 加载及格率数据
+            function loadPassRate(ctx) {
+                fetch('/api/dashboard/stats')
+                    .then(response => response.json())
+                    .then(result => {
+                        if (result.code === 200 && result.data) {
+                            renderPassRateChart(ctx, parseFloat(result.data.passRate) || 0);
+                        } else {
+                            renderEmptyChart(ctx, '暂无数据');
+                        }
+                    })
+                    .catch(err => {
+                        console.error('加载及格率失败:', err);
+                        renderEmptyChart(ctx, '加载失败');
+                    });
+            }
+            
+            // 渲染及格率圆环图
+            function renderPassRateChart(ctx, passRate) {
+                const failRate = 100 - passRate;
+                
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['及格', '不及格'],
+                        datasets: [{
+                            data: [passRate, failRate],
+                            backgroundColor: ['#10b981', '#ef4444'],
+                            borderWidth: 2,
+                            borderColor: '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    padding: 15,
+                                    usePointStyle: true,
+                                    font: { size: 12 }
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.label + ': ' + context.raw.toFixed(1) + '%';
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    plugins: [{
+                        id: 'centerText',
+                        beforeDraw: function(chart) {
+                            const ctx = chart.ctx;
+                            const centerX = (chart.chartArea.left + chart.chartArea.right) / 2;
+                            const centerY = (chart.chartArea.top + chart.chartArea.bottom) / 2;
+                            
+                            ctx.save();
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            
+                            // 及格率数字
+                            ctx.font = 'bold 28px sans-serif';
+                            ctx.fillStyle = '#1f2937';
+                            ctx.fillText(passRate.toFixed(1) + '%', centerX, centerY - 8);
+                            
+                            // 标签
+                            ctx.font = '12px sans-serif';
+                            ctx.fillStyle = '#6b7280';
+                            ctx.fillText('及格率', centerX, centerY + 16);
+                            
+                            ctx.restore();
+                        }
+                    }]
+                });
+            }
+            
+            // 渲染空图表提示
+            function renderEmptyChart(ctx, message) {
+                const parent = ctx.parentElement;
+                parent.innerHTML = '<div class="chart-empty"><i class="fas fa-chart-pie"></i><p>' + message + '</p></div>';
+            }
+        </script>
+    </div>
+</body>
+</html>

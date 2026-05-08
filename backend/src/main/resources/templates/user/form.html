@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>添加用户</title>
+</head>
+<body>
+    <div layout:fragment="page-title">添加用户</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card form-card">
+            <form th:action="@{/users/save}" method="post" th:object="${newUser}">
+                <input type="hidden" name="_csrf" th:value="${_csrf_token}">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="username">用户名 <span class="required">*</span></label>
+                        <input type="text" id="username" th:field="*{username}" required placeholder="请输入用户名">
+                    </div>
+                    <div class="form-group">
+                        <label for="password">密码 <span class="required">*</span></label>
+                        <input type="password" id="password" th:field="*{password}" required minlength="6" placeholder="至少6位">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="realName">姓名</label>
+                        <input type="text" id="realName" th:field="*{realName}" placeholder="请输入真实姓名">
+                    </div>
+                    <div class="form-group">
+                        <label for="role">角色 <span class="required">*</span></label>
+                        <select id="role" th:field="*{role}" required>
+                            <option value="">请选择角色</option>
+                            <option value="ADMIN">管理员</option>
+                            <option value="TEACHER">教师</option>
+                            <option value="STUDENT">学生</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <a th:href="@{/users}" class="btn btn-secondary"><i class="fas fa-times"></i> 取消</a>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

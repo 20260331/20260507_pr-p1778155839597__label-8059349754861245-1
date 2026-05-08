@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: student-management
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  mvc:
+    favicon:
+      enabled: false
+  datasource:
+    driver-class-name: org.sqlite.JDBC
+    url: jdbc:sqlite:./data/student_management.db
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+    encoding: UTF-8
+    cache: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+mybatis-plus:
+  mapper-locations: classpath:/mapper/*.xml
+  type-aliases-package: com.studentmgmt.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    use-generated-keys: false
+  global-config:
+    db-config:
+      id-type: none
+
+# SpringDoc OpenAPI配置
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+# 应用自定义配置
+app:
+  student:
+    default-password: "123456"
+  export:
+    batch-size: 1000
+  pagination:
+    default-page-size: 10
+    max-page-size: 100
+
+logging:
+  level:
+    com.studentmgmt: DEBUG
+    org.springframework.web: INFO

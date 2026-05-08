@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  # 后端管理服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: campushub-backend
+    ports:
+      - "8081:8080"
+    volumes:
+      - backend-data:/app/data
+    environment:
+      - TZ=Asia/Shanghai
+      - JAVA_OPTS=-Xms256m -Xmx512m
+    restart: unless-stopped
+    networks:
+      - campushub-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+networks:
+  campushub-network:
+    driver: bridge
+
+volumes:
+  backend-data:
+    driver: local

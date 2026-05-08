@@ -1,0 +1,111 @@
+# ========================================
+# CampusHub 学生管理系统 .gitignore
+# ========================================
+
+# ============ Java / Maven ============
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ============ IDE ============
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# Eclipse
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# ============ 操作系统 ============
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+*~
+.fuse_hidden*
+.Trash-*
+.nfs*
+
+# ============ 日志文件 ============
+*.log
+logs/
+
+# ============ 数据库文件 ============
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# ============ 环境配置 ============
+.env
+.env.local
+.env.*.local
+*.env
+
+# ============ Docker ============
+docker-compose.override.yml
+
+# ============ 临时文件 ============
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.orig
+
+# ============ 构建产物 ============
+build/
+dist/
+*.jar
+*.war
+*.ear
+*.class
+
+# ============ 依赖目录 ============
+node_modules/
+bower_components/
+
+# ============ 测试覆盖率 ============
+coverage/
+*.lcov
+.nyc_output/
+
+# ============ 其他 ============
+# 敏感配置
+application-prod.yml
+application-local.yml
+secrets/
+
+# 备份文件
+*.backup

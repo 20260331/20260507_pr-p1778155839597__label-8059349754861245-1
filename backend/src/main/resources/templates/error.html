@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>错误 - 智慧校园</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="error-page">
+    <div class="error-container">
+        <div class="error-icon">😕</div>
+        <h1>出错了</h1>
+        <p th:text="${message != null ? message : '页面发生了一些问题，请稍后重试'}">错误信息</p>
+        <a href="/" class="btn btn-primary">
+            <i class="fas fa-home"></i> 返回首页
+        </a>
+    </div>
+</body>
+</html>

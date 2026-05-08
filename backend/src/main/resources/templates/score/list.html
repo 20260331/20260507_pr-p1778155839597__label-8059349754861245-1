@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>成绩管理</title>
+</head>
+<body>
+    <div layout:fragment="page-title">成绩管理</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card">
+            <div class="toolbar">
+                <form class="search-form" th:action="@{/scores}" method="get">
+                    <input type="text" name="keyword" th:value="${keyword}" placeholder="🔍 搜索学号/姓名/课程...">
+                    <select name="courseId">
+                        <option value="">全部课程</option>
+                        <option th:each="c : ${courses}" th:value="${c.id}" th:text="${c.courseName}" th:selected="${c.id == courseId}"></option>
+                    </select>
+                    <select name="examType">
+                        <option value="">全部类型</option>
+                        <option value="1" th:selected="${examType == 1}">期中考试</option>
+                        <option value="2" th:selected="${examType == 2}">期末考试</option>
+                        <option value="3" th:selected="${examType == 3}">平时成绩</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> 搜索</button>
+                </form>
+                <div class="toolbar-right">
+                    <a th:href="@{/scores/input}" class="btn btn-success"><i class="fas fa-edit"></i> 录入成绩</a>
+                    <a th:href="@{/scores/analysis}" class="btn btn-info"><i class="fas fa-chart-bar"></i> 成绩分析</a>
+                </div>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>学号</th>
+                            <th>学生姓名</th>
+                            <th>课程代码</th>
+                            <th>课程名称</th>
+                            <th>成绩</th>
+                            <th>等级</th>
+                            <th>考试类型</th>
+                            <th>录入时间</th>
+                            <th>录入人</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="score : ${page.records}">
+                            <td th:text="${score.studentNo}"></td>
+                            <td th:text="${score.studentName}"></td>
+                            <td><span class="badge badge-info" th:text="${score.courseCode}"></span></td>
+                            <td th:text="${score.courseName}"></td>
+                            <td>
+                                <span class="score-value" th:classappend="${score.score >= 60} ? 'pass' : 'fail'" th:text="${score.score}"></span>
+                            </td>
+                            <td>
+                                <span class="grade-badge" th:classappend="'grade-' + ${score.gradeLevel}" th:text="${score.gradeLevel}"></span>
+                            </td>
+                            <td th:text="${score.examTypeText}"></td>
+                            <td th:text="${#temporals.format(score.recordedAt, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td th:text="${score.recordedBy != null ? score.recordedBy : '-'}"></td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(page.records)}">
+                            <td colspan="9" class="empty-data">
+                                <div class="empty-data-content">
+                                    <i class="fas fa-chart-line"></i>
+                                    <span>暂无成绩数据</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="pagination" th:if="${page.pages > 1}">
+                <a th:href="@{/scores(page=1, keyword=${keyword}, courseId=${courseId}, examType=${examType})}" th:classappend="${page.current == 1} ? 'disabled' : ''"><i class="fas fa-angle-double-left"></i></a>
+                <a th:href="@{/scores(page=${page.current - 1}, keyword=${keyword}, courseId=${courseId}, examType=${examType})}" th:classappend="${page.current == 1} ? 'disabled' : ''"><i class="fas fa-angle-left"></i></a>
+                <span class="page-info">第 <span th:text="${page.current}"></span> / <span th:text="${page.pages}"></span> 页</span>
+                <a th:href="@{/scores(page=${page.current + 1}, keyword=${keyword}, courseId=${courseId}, examType=${examType})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''"><i class="fas fa-angle-right"></i></a>
+                <a th:href="@{/scores(page=${page.pages}, keyword=${keyword}, courseId=${courseId}, examType=${examType})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''"><i class="fas fa-angle-double-right"></i></a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

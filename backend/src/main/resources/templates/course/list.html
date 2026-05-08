@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>课程管理</title>
+</head>
+<body>
+    <div layout:fragment="page-title">课程管理</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card">
+            <div class="toolbar">
+                <form class="search-form" th:action="@{/courses}" method="get">
+                    <input type="text" name="keyword" th:value="${keyword}" placeholder="🔍 搜索课程代码/名称...">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search"></i> 搜索
+                    </button>
+                </form>
+                <div class="toolbar-right">
+                    <a th:href="@{/courses/add}" class="btn btn-success">
+                        <i class="fas fa-plus"></i> 添加课程
+                    </a>
+                </div>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>课程代码</th>
+                            <th>课程名称</th>
+                            <th>学分</th>
+                            <th>学时</th>
+                            <th>授课教师</th>
+                            <th>选课人数</th>
+                            <th>学期</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="course : ${page.records}">
+                            <td><span class="badge badge-info" th:text="${course.courseCode}"></span></td>
+                            <td th:text="${course.courseName}"></td>
+                            <td th:text="${course.credit}"></td>
+                            <td th:text="${course.hours}"></td>
+                            <td th:text="${course.teacherName != null ? course.teacherName : '-'}"></td>
+                            <td>
+                                <span class="badge" th:classappend="${course.enrolledCount >= course.maxStudents} ? 'badge-danger' : 'badge-success'"
+                                      th:text="${course.enrolledCount + '/' + course.maxStudents}"></span>
+                            </td>
+                            <td th:text="${course.semester != null ? course.semester : '-'}"></td>
+                            <td>
+                                <a th:href="@{/courses/edit/{id}(id=${course.id})}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <button class="btn btn-sm btn-danger delete-btn" th:if="${user.role == 'ADMIN'}"
+                                        th:attr="data-id=${course.id},data-name=${course.courseName}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(page.records)}">
+                            <td colspan="8" class="empty-data">
+                                <div class="empty-data-content">
+                                    <i class="fas fa-book"></i>
+                                    <span>暂无课程数据</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="pagination" th:if="${page.pages > 1}">
+                <a th:href="@{/courses(page=1, keyword=${keyword})}" th:classappend="${page.current == 1} ? 'disabled' : ''">
+                    <i class="fas fa-angle-double-left"></i>
+                </a>
+                <a th:href="@{/courses(page=${page.current - 1}, keyword=${keyword})}" th:classappend="${page.current == 1} ? 'disabled' : ''">
+                    <i class="fas fa-angle-left"></i>
+                </a>
+                <span class="page-info">第 <span th:text="${page.current}"></span> / <span th:text="${page.pages}"></span> 页</span>
+                <a th:href="@{/courses(page=${page.current + 1}, keyword=${keyword})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''">
+                    <i class="fas fa-angle-right"></i>
+                </a>
+                <a th:href="@{/courses(page=${page.pages}, keyword=${keyword})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''">
+                    <i class="fas fa-angle-double-right"></i>
+                </a>
+            </div>
+        </div>
+        
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                // 绑定删除按钮事件
+                document.querySelectorAll('.delete-btn').forEach(function(btn) {
+                    btn.addEventListener('click', async function() {
+                        var id = this.getAttribute('data-id');
+                        var name = this.getAttribute('data-name');
+                        
+                        var confirmed = await Dialog.confirmDelete('课程 "' + name + '"');
+                        if (confirmed) {
+                            Loading.show('正在删除...');
+                            try {
+                                var response = await fetch('/courses/delete/' + id, {
+                                    method: 'POST',
+                                    headers: { 'X-CSRF-TOKEN': getCsrfToken() }
+                                });
+                                var result = await response.json();
+                                Loading.hide();
+                                
+                                if (result.code === 200) {
+                                    Toast.success('删除成功');
+                                    setTimeout(function() { location.reload(); }, 1000);
+                                } else {
+                                    Toast.error(result.message || '删除失败');
+                                }
+                            } catch (error) {
+                                Loading.hide();
+                                Toast.error('网络请求失败');
+                            }
+                        }
+                    });
+                });
+            });
+        </script>
+    </div>
+</body>
+</html>

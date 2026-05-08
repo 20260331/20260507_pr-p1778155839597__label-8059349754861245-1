@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>选课管理</title>
+</head>
+<body>
+    <div layout:fragment="page-title">选课管理</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card">
+            <div class="toolbar">
+                <form class="search-form" th:action="@{/enrollments}" method="get">
+                    <select name="status">
+                        <option value="">全部状态</option>
+                        <option value="0" th:selected="${status == 0}">待审核</option>
+                        <option value="1" th:selected="${status == 1}">已通过</option>
+                        <option value="2" th:selected="${status == 2}">已退选</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-filter"></i> 筛选
+                    </button>
+                </form>
+                <div class="toolbar-right">
+                    <a th:href="@{/enrollments/available}" class="btn btn-success" th:if="${user.role == 'STUDENT'}">
+                        <i class="fas fa-hand-pointer"></i> 选择课程
+                    </a>
+                </div>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th th:if="${user.role != 'STUDENT'}">学号</th>
+                            <th th:if="${user.role != 'STUDENT'}">学生姓名</th>
+                            <th>课程代码</th>
+                            <th>课程名称</th>
+                            <th>授课教师</th>
+                            <th>学分</th>
+                            <th>选课时间</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="enrollment : ${page.records}">
+                            <td th:if="${user.role != 'STUDENT'}" th:text="${enrollment.studentNo}"></td>
+                            <td th:if="${user.role != 'STUDENT'}" th:text="${enrollment.studentName}"></td>
+                            <td><span class="badge badge-info" th:text="${enrollment.courseCode}"></span></td>
+                            <td th:text="${enrollment.courseName}"></td>
+                            <td th:text="${enrollment.teacherName != null ? enrollment.teacherName : '-'}"></td>
+                            <td th:text="${enrollment.credit}"></td>
+                            <td th:text="${#temporals.format(enrollment.enrollTime, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <span class="badge" 
+                                      th:classappend="${enrollment.status == 0} ? 'badge-warning' : (${enrollment.status == 1} ? 'badge-success' : 'badge-secondary')"
+                                      th:text="${enrollment.statusText}"></span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-success approve-btn" th:if="${(user.role == 'ADMIN' or user.role == 'TEACHER') and enrollment.status == 0}"
+                                        th:attr="data-id=${enrollment.id}">
+                                    <i class="fas fa-check"></i> 通过
+                                </button>
+                                <button class="btn btn-sm btn-danger drop-btn" th:if="${enrollment.status != 2}"
+                                        th:attr="data-id=${enrollment.id}">
+                                    <i class="fas fa-times"></i> 退选
+                                </button>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(page.records)}">
+                            <td th:colspan="${user.role != 'STUDENT'} ? 9 : 7" class="empty-data">
+                                <div class="empty-data-content">
+                                    <i class="fas fa-clipboard-list"></i>
+                                    <span>暂无选课记录</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="pagination" th:if="${page.pages > 1}">
+                <a th:href="@{/enrollments(page=1, status=${status})}" th:classappend="${page.current == 1} ? 'disabled' : ''">
+                    <i class="fas fa-angle-double-left"></i>
+                </a>
+                <a th:href="@{/enrollments(page=${page.current - 1}, status=${status})}" th:classappend="${page.current == 1} ? 'disabled' : ''">
+                    <i class="fas fa-angle-left"></i>
+                </a>
+                <span class="page-info">第 <span th:text="${page.current}"></span> / <span th:text="${page.pages}"></span> 页</span>
+                <a th:href="@{/enrollments(page=${page.current + 1}, status=${status})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''">
+                    <i class="fas fa-angle-right"></i>
+                </a>
+                <a th:href="@{/enrollments(page=${page.pages}, status=${status})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''">
+                    <i class="fas fa-angle-double-right"></i>
+                </a>
+            </div>
+        </div>
+        
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                // 绑定审批按钮事件
+                document.querySelectorAll('.approve-btn').forEach(function(btn) {
+                    btn.addEventListener('click', async function() {
+                        var id = this.getAttribute('data-id');
+                        var confirmed = await Dialog.confirm({
+                            title: '确认审批',
+                            message: '确定要审批通过该选课申请吗？',
+                            type: 'info'
+                        });
+                        if (confirmed) {
+                            Loading.show('处理中...');
+                            try {
+                                var response = await fetch('/enrollments/approve/' + id, { 
+                                    method: 'POST',
+                                    headers: { 'X-CSRF-TOKEN': getCsrfToken() }
+                                });
+                                var result = await response.json();
+                                Loading.hide();
+                                if (result.code === 200) {
+                                    Toast.success('审批成功');
+                                    setTimeout(function() { location.reload(); }, 1000);
+                                } else {
+                                    Toast.error(result.message || '操作失败');
+                                }
+                            } catch (error) {
+                                Loading.hide();
+                                Toast.error('网络请求失败');
+                            }
+                        }
+                    });
+                });
+                
+                // 绑定退选按钮事件
+                document.querySelectorAll('.drop-btn').forEach(function(btn) {
+                    btn.addEventListener('click', async function() {
+                        var id = this.getAttribute('data-id');
+                        var confirmed = await Dialog.confirm({
+                            title: '确认退选',
+                            message: '确定要退选该课程吗？',
+                            type: 'warning'
+                        });
+                        if (confirmed) {
+                            Loading.show('处理中...');
+                            try {
+                                var response = await fetch('/enrollments/drop/' + id, { 
+                                    method: 'POST',
+                                    headers: { 'X-CSRF-TOKEN': getCsrfToken() }
+                                });
+                                var result = await response.json();
+                                Loading.hide();
+                                if (result.code === 200) {
+                                    Toast.success('退选成功');
+                                    setTimeout(function() { location.reload(); }, 1000);
+                                } else {
+                                    Toast.error(result.message || '操作失败');
+                                }
+                            } catch (error) {
+                                Loading.hide();
+                                Toast.error('网络请求失败');
+                            }
+                        }
+                    });
+                });
+            });
+        </script>
+    </div>
+</body>
+</html>

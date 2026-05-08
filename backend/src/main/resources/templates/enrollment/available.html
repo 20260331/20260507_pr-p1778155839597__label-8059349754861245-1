@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>可选课程</title>
+</head>
+<body>
+    <div layout:fragment="page-title">可选课程</div>
+    
+    <div layout:fragment="content">
+        <div th:if="${error}" class="alert alert-error">
+            <i class="fas fa-exclamation-circle"></i>
+            <span th:text="${error}"></span>
+        </div>
+        
+        <div th:if="${student != null}" class="student-info-bar">
+            <span><i class="fas fa-user"></i> 学生：<strong th:text="${student.name}"></strong></span>
+            <span><i class="fas fa-id-card"></i> 学号：<strong th:text="${student.studentNo}"></strong></span>
+        </div>
+        
+        <!-- 课程列表 -->
+        <div class="course-grid">
+            <div class="course-card" th:each="course : ${courses}">
+                <div class="course-header">
+                    <span class="course-code" th:text="${course.courseCode}"></span>
+                    <span class="course-credit" th:text="${course.credit + '学分'}"></span>
+                </div>
+                <h3 class="course-name" th:text="${course.courseName}"></h3>
+                <div class="course-info">
+                    <p><span class="label">授课教师：</span><span th:text="${course.teacherName != null ? course.teacherName : '待定'}"></span></p>
+                    <p><span class="label">学时：</span><span th:text="${course.hours + '课时'}"></span></p>
+                    <p><span class="label">学期：</span><span th:text="${course.semester != null ? course.semester : '-'}"></span></p>
+                    <p>
+                        <span class="label">选课人数：</span>
+                        <span class="badge" th:classappend="${course.enrolledCount >= course.maxStudents} ? 'badge-danger' : 'badge-success'"
+                              th:text="${course.enrolledCount + '/' + course.maxStudents}"></span>
+                    </p>
+                </div>
+                <div class="course-actions">
+                    <button class="btn btn-primary btn-block enroll-btn" 
+                            th:if="${!course.enrolled and course.enrolledCount < course.maxStudents}"
+                            th:attr="data-id=${course.id}">
+                        <i class="fas fa-plus-circle"></i> 选择此课程
+                    </button>
+                    <button class="btn btn-secondary btn-block" disabled th:if="${course.enrolled}">
+                        <i class="fas fa-check"></i> 已选择
+                    </button>
+                    <button class="btn btn-secondary btn-block" disabled th:if="${!course.enrolled and course.enrolledCount >= course.maxStudents}">
+                        <i class="fas fa-ban"></i> 已满
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div th:if="${#lists.isEmpty(courses)}" class="page-card">
+            <div class="empty-data-content" style="padding: 40px 0;">
+                <i class="fas fa-book"></i>
+                <span>暂无可选课程</span>
+            </div>
+        </div>
+        
+        <div class="form-actions" style="margin-top: 24px;">
+            <a th:href="@{/enrollments}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> 返回选课列表
+            </a>
+        </div>
+        
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                // 绑定选课按钮事件
+                document.querySelectorAll('.enroll-btn').forEach(function(btn) {
+                    btn.addEventListener('click', async function() {
+                        var courseId = this.getAttribute('data-id');
+                        Loading.show('处理中...');
+                        try {
+                            var response = await fetch('/enrollments/enroll', {
+                                method: 'POST',
+                                headers: { 
+                                    'Content-Type': 'application/x-www-form-urlencoded',
+                                    'X-CSRF-TOKEN': getCsrfToken()
+                                },
+                                body: 'courseId=' + courseId
+                            });
+                            var result = await response.json();
+                            Loading.hide();
+                            if (result.code === 200) {
+                                Toast.success(result.message);
+                                setTimeout(function() { location.reload(); }, 1000);
+                            } else {
+                                Toast.error(result.message || '选课失败');
+                            }
+                        } catch (error) {
+                            Loading.hide();
+                            Toast.error('网络请求失败');
+                        }
+                    });
+                });
+            });
+        </script>
+    </div>
+</body>
+</html>

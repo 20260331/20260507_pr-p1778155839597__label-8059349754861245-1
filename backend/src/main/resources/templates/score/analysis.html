@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>成绩分析</title>
+</head>
+<body>
+    <div layout:fragment="page-title">成绩分析</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card">
+            <div class="analysis-header">
+                <label for="courseSelect"><i class="fas fa-book"></i> 选择课程：</label>
+                <select id="courseSelect" onchange="loadAnalysis()">
+                    <option value="">请选择课程</option>
+                    <option th:each="c : ${courses}" th:value="${c.id}" th:text="${c.courseCode + ' - ' + c.courseName}"></option>
+                </select>
+            </div>
+            
+            <div id="analysisContent" style="display: none;">
+                <div class="stats-row" style="margin-top: 24px;">
+                    <div class="stat-card gradient-blue">
+                        <div class="stat-icon"><i class="fas fa-calculator"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="avgScore">-</div>
+                            <div class="stat-label">平均分</div>
+                        </div>
+                    </div>
+                    <div class="stat-card gradient-green">
+                        <div class="stat-icon"><i class="fas fa-arrow-up"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="maxScore">-</div>
+                            <div class="stat-label">最高分</div>
+                        </div>
+                    </div>
+                    <div class="stat-card gradient-orange">
+                        <div class="stat-icon"><i class="fas fa-arrow-down"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="minScore">-</div>
+                            <div class="stat-label">最低分</div>
+                        </div>
+                    </div>
+                    <div class="stat-card gradient-purple">
+                        <div class="stat-icon"><i class="fas fa-percentage"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="passRateValue">-</div>
+                            <div class="stat-label">及格率</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 24px;">
+                    <h3 style="margin-bottom: 16px;"><i class="fas fa-trophy" style="color: var(--warning);"></i> 成绩排名（期末考试）</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>学号</th>
+                                <th>姓名</th>
+                                <th>成绩</th>
+                                <th>等级</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rankingBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div id="noData" class="empty-data" style="margin-top: 40px;">
+                <div class="empty-data-content">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>请选择课程查看成绩分析</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="form-actions" style="margin-top: 24px;">
+            <a th:href="@{/scores}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> 返回成绩列表</a>
+        </div>
+        
+        <script th:inline="javascript">
+            function loadAnalysis() {
+                var courseId = document.getElementById('courseSelect').value;
+                if (!courseId) {
+                    document.getElementById('analysisContent').style.display = 'none';
+                    document.getElementById('noData').style.display = 'block';
+                    document.getElementById('noData').innerHTML = '<div class="empty-data-content"><i class="fas fa-chart-bar"></i><span>请选择课程查看成绩分析</span></div>';
+                    return;
+                }
+                
+                Loading.show('加载中...');
+                fetch('/scores/api/analysis/' + courseId)
+                    .then(function(res) { return res.json(); })
+                    .then(function(result) {
+                        Loading.hide();
+                        if (result.code === 200) {
+                            document.getElementById('analysisContent').style.display = 'block';
+                            document.getElementById('noData').style.display = 'none';
+                            
+                            document.getElementById('avgScore').textContent = result.data.avg;
+                            document.getElementById('maxScore').textContent = result.data.max;
+                            document.getElementById('minScore').textContent = result.data.min;
+                            document.getElementById('passRateValue').textContent = result.data.passRate + '%';
+                            
+                            var tbody = document.getElementById('rankingBody');
+                            tbody.innerHTML = '';
+                            result.data.scores.forEach(function(score, index) {
+                                var tr = document.createElement('tr');
+                                var rankIcon = index < 3 ? ['🥇', '🥈', '🥉'][index] : (index + 1);
+                                tr.innerHTML = '<td style="font-size: ' + (index < 3 ? '20px' : '14px') + '">' + rankIcon + '</td>' +
+                                    '<td>' + score.studentNo + '</td>' +
+                                    '<td>' + score.studentName + '</td>' +
+                                    '<td><span class="score-value ' + (score.score >= 60 ? 'pass' : 'fail') + '">' + score.score + '</span></td>' +
+                                    '<td><span class="grade-badge grade-' + score.gradeLevel + '">' + score.gradeLevel + '</span></td>';
+                                tbody.appendChild(tr);
+                            });
+                        } else {
+                            document.getElementById('analysisContent').style.display = 'none';
+                            document.getElementById('noData').style.display = 'block';
+                            document.getElementById('noData').innerHTML = '<div class="empty-data-content"><i class="fas fa-exclamation-circle"></i><span>' + result.message + '</span></div>';
+                        }
+                    })
+                    .catch(function(error) {
+                        Loading.hide();
+                        Toast.error('加载失败');
+                    });
+            }
+        </script>
+    </div>
+</body>
+</html>

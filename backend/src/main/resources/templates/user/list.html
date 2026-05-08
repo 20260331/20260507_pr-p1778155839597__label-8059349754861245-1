@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>用户管理</title>
+</head>
+<body>
+    <div layout:fragment="page-title">用户管理</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card">
+            <div class="toolbar">
+                <form class="search-form" th:action="@{/users}" method="get">
+                    <input type="text" name="keyword" th:value="${keyword}" placeholder="🔍 搜索用户名/姓名...">
+                    <select name="role">
+                        <option value="">全部角色</option>
+                        <option value="ADMIN" th:selected="${role == 'ADMIN'}">管理员</option>
+                        <option value="TEACHER" th:selected="${role == 'TEACHER'}">教师</option>
+                        <option value="STUDENT" th:selected="${role == 'STUDENT'}">学生</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> 搜索</button>
+                </form>
+                <div class="toolbar-right">
+                    <a th:href="@{/users/add}" class="btn btn-success"><i class="fas fa-plus"></i> 添加用户</a>
+                </div>
+            </div>
+            
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>姓名</th>
+                            <th>角色</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="u : ${page.records}">
+                            <td th:text="${u.id}"></td>
+                            <td th:text="${u.username}"></td>
+                            <td th:text="${u.realName != null ? u.realName : '-'}"></td>
+                            <td>
+                                <span class="badge" th:classappend="${u.role == 'ADMIN'} ? 'badge-danger' : (${u.role == 'TEACHER'} ? 'badge-primary' : 'badge-success')"
+                                      th:text="${u.role == 'ADMIN' ? '管理员' : (u.role == 'TEACHER' ? '教师' : '学生')}"></span>
+                            </td>
+                            <td>
+                                <span class="badge" th:classappend="${u.enabled == 1} ? 'badge-success' : 'badge-secondary'"
+                                      th:text="${u.enabled == 1} ? '启用' : '禁用'"></span>
+                            </td>
+                            <td th:text="${#temporals.format(u.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <button type="button" class="btn btn-sm toggle-btn" th:classappend="${u.enabled == 1} ? 'btn-warning' : 'btn-success'"
+                                        th:attr="data-id=${u.id}">
+                                    <i th:class="${u.enabled == 1} ? 'fas fa-ban' : 'fas fa-check'"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-info reset-btn" th:attr="data-id=${u.id}">
+                                    <i class="fas fa-key"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(page.records)}">
+                            <td colspan="7" class="empty-data">
+                                <div class="empty-data-content">
+                                    <i class="fas fa-users"></i>
+                                    <span>暂无用户数据</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="pagination" th:if="${page.pages > 1}">
+                <a th:href="@{/users(page=1, keyword=${keyword}, role=${role})}" th:classappend="${page.current == 1} ? 'disabled' : ''"><i class="fas fa-angle-double-left"></i></a>
+                <a th:href="@{/users(page=${page.current - 1}, keyword=${keyword}, role=${role})}" th:classappend="${page.current == 1} ? 'disabled' : ''"><i class="fas fa-angle-left"></i></a>
+                <span class="page-info">第 <span th:text="${page.current}"></span> / <span th:text="${page.pages}"></span> 页</span>
+                <a th:href="@{/users(page=${page.current + 1}, keyword=${keyword}, role=${role})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''"><i class="fas fa-angle-right"></i></a>
+                <a th:href="@{/users(page=${page.pages}, keyword=${keyword}, role=${role})}" th:classappend="${page.current == page.pages} ? 'disabled' : ''"><i class="fas fa-angle-double-right"></i></a>
+            </div>
+        </div>
+        
+        <!-- 重置密码模态框 -->
+        <div id="resetModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-key"></i> 重置密码</h3>
+                    <button type="button" class="modal-close" id="closeModalBtn">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="resetUserId">
+                    <div class="form-group">
+                        <label for="newPassword">新密码</label>
+                        <input type="password" id="newPassword" placeholder="请输入新密码（至少6位）">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancelResetBtn">取消</button>
+                    <button type="button" class="btn btn-primary" id="confirmResetBtn"><i class="fas fa-check"></i> 确认重置</button>
+                </div>
+            </div>
+        </div>
+        
+        <script th:inline="javascript">
+            // 页面加载完成后绑定事件
+            document.addEventListener('DOMContentLoaded', function() {
+                // 绑定切换状态按钮事件
+                document.querySelectorAll('.toggle-btn').forEach(function(btn) {
+                    btn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        var id = this.getAttribute('data-id');
+                        handleToggle(id);
+                    });
+                });
+                
+                // 绑定重置密码按钮事件
+                document.querySelectorAll('.reset-btn').forEach(function(btn) {
+                    btn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        var id = this.getAttribute('data-id');
+                        showResetModal(id);
+                    });
+                });
+                
+                // 模态框关闭按钮
+                document.getElementById('closeModalBtn').addEventListener('click', closeResetModal);
+                document.getElementById('cancelResetBtn').addEventListener('click', closeResetModal);
+                document.getElementById('confirmResetBtn').addEventListener('click', resetPassword);
+                
+                // ESC关闭模态框
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') closeResetModal();
+                });
+            });
+            
+            async function handleToggle(id) {
+                var confirmed = await Dialog.confirm({
+                    title: '确认操作',
+                    message: '确定要切换此用户的启用状态吗？',
+                    type: 'warning'
+                });
+                
+                if (confirmed) {
+                    Loading.show('处理中...');
+                    try {
+                        var response = await fetch('/users/toggle/' + id, {
+                            method: 'POST',
+                            headers: { 'X-CSRF-TOKEN': getCsrfToken() }
+                        });
+                        var result = await response.json();
+                        Loading.hide();
+                        
+                        if (result.code === 200) {
+                            Toast.success(result.message);
+                            setTimeout(function() { location.reload(); }, 1000);
+                        } else {
+                            Toast.error(result.message || '操作失败');
+                        }
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error('网络请求失败');
+                    }
+                }
+            }
+            
+            function showResetModal(id) {
+                document.getElementById('resetUserId').value = id;
+                document.getElementById('newPassword').value = '';
+                document.getElementById('resetModal').classList.add('show');
+                document.getElementById('newPassword').focus();
+            }
+            
+            function closeResetModal() {
+                document.getElementById('resetModal').classList.remove('show');
+            }
+            
+            async function resetPassword() {
+                var id = document.getElementById('resetUserId').value;
+                var password = document.getElementById('newPassword').value;
+                
+                if (!password || password.length < 6) {
+                    Toast.warning('密码长度不能少于6位');
+                    document.getElementById('newPassword').focus();
+                    return;
+                }
+                
+                Loading.show('正在重置密码...');
+                try {
+                    var response = await fetch('/users/reset-password/' + id, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRF-TOKEN': getCsrfToken()
+                        },
+                        body: '_csrf=' + getCsrfToken() + '&newPassword=' + encodeURIComponent(password)
+                    });
+                    var result = await response.json();
+                    Loading.hide();
+                    
+                    if (result.code === 200) {
+                        Toast.success('密码重置成功');
+                        closeResetModal();
+                    } else {
+                        Toast.error(result.message || '重置失败');
+                    }
+                } catch (error) {
+                    Loading.hide();
+                    Toast.error('网络请求失败');
+                }
+            }
+        </script>
+    </div>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>成绩录入</title>
+</head>
+<body>
+    <div layout:fragment="page-title">成绩录入</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card form-card">
+            <form id="scoreForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="courseId">课程 <span class="required">*</span></label>
+                        <select id="courseId" name="courseId" required>
+                            <option value="">请选择课程</option>
+                            <option th:each="c : ${courses}" th:value="${c.id}" th:text="${c.courseCode + ' - ' + c.courseName}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="studentId">学生 <span class="required">*</span></label>
+                        <select id="studentId" name="studentId" required disabled>
+                            <option value="">请先选择课程</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="examType">考试类型 <span class="required">*</span></label>
+                        <select id="examType" name="examType" required>
+                            <option value="">请选择</option>
+                            <option value="1">期中考试</option>
+                            <option value="2">期末考试</option>
+                            <option value="3">平时成绩</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="score">成绩 <span class="required">*</span></label>
+                        <input type="number" id="score" name="score" min="0" max="100" step="0.5" required placeholder="0-100">
+                    </div>
+                </div>
+                
+                <div class="form-actions">
+                    <a th:href="@{/scores}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> 返回</a>
+                    <button type="submit" class="btn btn-primary" id="submitBtn"><i class="fas fa-save"></i> 保存成绩</button>
+                </div>
+            </form>
+        </div>
+        
+        <div class="page-card" style="margin-top: 20px;">
+            <h3 style="margin-bottom: 16px;"><i class="fas fa-info-circle" style="color: var(--info);"></i> 录入说明</h3>
+            <ul class="tips-list">
+                <li>先选择课程，系统会自动加载该课程的学生列表</li>
+                <li>成绩范围：0-100分</li>
+                <li>如果该学生该课程该类型的成绩已存在，将会更新原有成绩</li>
+                <li>成绩等级自动计算：A(90-100)、B(80-89)、C(70-79)、D(60-69)、F(&lt;60)</li>
+            </ul>
+        </div>
+        
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                var courseSelect = document.getElementById('courseId');
+                var studentSelect = document.getElementById('studentId');
+                
+                // 课程选择变化时，加载对应的学生列表
+                courseSelect.addEventListener('change', async function() {
+                    var courseId = this.value;
+                    studentSelect.innerHTML = '<option value="">加载中...</option>';
+                    studentSelect.disabled = true;
+                    
+                    if (!courseId) {
+                        studentSelect.innerHTML = '<option value="">请先选择课程</option>';
+                        return;
+                    }
+                    
+                    try {
+                        var response = await fetch('/scores/api/students/' + courseId);
+                        var result = await response.json();
+                        
+                        if (result.code === 200 && result.data.length > 0) {
+                            studentSelect.innerHTML = '<option value="">请选择学生</option>';
+                            result.data.forEach(function(s) {
+                                var option = document.createElement('option');
+                                option.value = s.id;
+                                option.textContent = s.studentNo + ' - ' + s.name;
+                                studentSelect.appendChild(option);
+                            });
+                            studentSelect.disabled = false;
+                        } else {
+                            studentSelect.innerHTML = '<option value="">该课程暂无学生</option>';
+                        }
+                    } catch (error) {
+                        studentSelect.innerHTML = '<option value="">加载失败</option>';
+                        Toast.error('加载学生列表失败');
+                    }
+                });
+                
+                document.getElementById('scoreForm').addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    
+                    var btn = document.getElementById('submitBtn');
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 保存中...';
+                    
+                    var data = {
+                        studentId: parseInt(document.getElementById('studentId').value),
+                        courseId: parseInt(document.getElementById('courseId').value),
+                        examType: parseInt(document.getElementById('examType').value),
+                        score: parseFloat(document.getElementById('score').value)
+                    };
+                    
+                    try {
+                        var response = await fetch('/scores/save', {
+                            method: 'POST',
+                            headers: { 
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': getCsrfToken()
+                            },
+                            body: JSON.stringify(data)
+                        });
+                        var result = await response.json();
+                        
+                        if (result.code === 200) {
+                            Toast.success('成绩保存成功');
+                            setTimeout(function() { window.location.href = '/scores'; }, 1000);
+                        } else {
+                            Toast.error(result.message || '保存失败');
+                        }
+                    } catch (error) {
+                        Toast.error('网络请求失败');
+                    } finally {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fas fa-save"></i> 保存成绩';
+                    }
+                });
+            });
+        </script>
+    </div>
+</body>
+</html>

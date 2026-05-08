@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>学生管理</title>
+</head>
+<body>
+    <div layout:fragment="page-title">学生管理</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card">
+            <!-- 工具栏 -->
+            <div class="toolbar">
+                <form class="search-form" th:action="@{/students}" method="get">
+                    <input type="text" name="keyword" th:value="${keyword}" placeholder="🔍 搜索学号/姓名...">
+                    <select name="classId">
+                        <option value="">全部班级</option>
+                        <option th:each="c : ${classes}" th:value="${c.id}" th:text="${c.className}"
+                                th:selected="${c.id == classId}"></option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-search"></i> 搜索
+                    </button>
+                </form>
+                <div class="toolbar-right">
+                    <a th:href="@{/students/add}" class="btn btn-success" th:if="${user.role == 'ADMIN'}">
+                        <i class="fas fa-plus"></i> 添加学生
+                    </a>
+                </div>
+            </div>
+            
+            <!-- 数据表格 -->
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>学号</th>
+                            <th>姓名</th>
+                            <th>性别</th>
+                            <th>班级</th>
+                            <th>电话</th>
+                            <th>邮箱</th>
+                            <th th:if="${user.role == 'ADMIN'}">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="student : ${page.records}">
+                            <td><span class="badge badge-primary" th:text="${student.studentNo}"></span></td>
+                            <td th:text="${student.name}"></td>
+                            <td th:text="${student.gender}"></td>
+                            <td th:text="${student.className != null ? student.className : '-'}"></td>
+                            <td th:text="${student.phone != null ? student.phone : '-'}"></td>
+                            <td th:text="${student.email != null ? student.email : '-'}"></td>
+                            <td th:if="${user.role == 'ADMIN'}">
+                                <a th:href="@{/students/edit/{id}(id=${student.id})}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <button class="btn btn-sm btn-danger delete-btn" 
+                                        th:attr="data-id=${student.id},data-name=${student.name}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(page.records)}">
+                            <td colspan="7" class="empty-data">
+                                <div class="empty-data-content">
+                                    <i class="fas fa-inbox"></i>
+                                    <span>暂无学生数据</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- 分页 -->
+            <div class="pagination" th:if="${page.pages > 1}">
+                <a th:href="@{/students(page=1, keyword=${keyword}, classId=${classId})}" 
+                   th:classappend="${page.current == 1} ? 'disabled' : ''">
+                    <i class="fas fa-angle-double-left"></i>
+                </a>
+                <a th:href="@{/students(page=${page.current - 1}, keyword=${keyword}, classId=${classId})}"
+                   th:classappend="${page.current == 1} ? 'disabled' : ''">
+                    <i class="fas fa-angle-left"></i>
+                </a>
+                <span class="page-info">第 <span th:text="${page.current}"></span> / <span th:text="${page.pages}"></span> 页</span>
+                <a th:href="@{/students(page=${page.current + 1}, keyword=${keyword}, classId=${classId})}"
+                   th:classappend="${page.current == page.pages} ? 'disabled' : ''">
+                    <i class="fas fa-angle-right"></i>
+                </a>
+                <a th:href="@{/students(page=${page.pages}, keyword=${keyword}, classId=${classId})}"
+                   th:classappend="${page.current == page.pages} ? 'disabled' : ''">
+                    <i class="fas fa-angle-double-right"></i>
+                </a>
+            </div>
+        </div>
+        
+        <script th:inline="javascript">
+            document.addEventListener('DOMContentLoaded', function() {
+                // 绑定删除按钮事件
+                document.querySelectorAll('.delete-btn').forEach(function(btn) {
+                    btn.addEventListener('click', async function() {
+                        var id = this.getAttribute('data-id');
+                        var name = this.getAttribute('data-name');
+                        
+                        var confirmed = await Dialog.confirmDelete('学生 "' + name + '"');
+                        if (confirmed) {
+                            Loading.show('正在删除...');
+                            try {
+                                var response = await fetch('/students/delete/' + id, {
+                                    method: 'POST',
+                                    headers: { 'X-CSRF-TOKEN': getCsrfToken() }
+                                });
+                                var result = await response.json();
+                                Loading.hide();
+                                
+                                if (result.code === 200) {
+                                    Toast.success('删除成功');
+                                    setTimeout(function() { location.reload(); }, 1000);
+                                } else {
+                                    Toast.error(result.message || '删除失败');
+                                }
+                            } catch (error) {
+                                Loading.hide();
+                                Toast.error('网络请求失败');
+                            }
+                        }
+                    });
+                });
+            });
+        </script>
+    </div>
+</body>
+</html>

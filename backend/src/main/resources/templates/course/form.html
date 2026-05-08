@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title th:text="${course.id != null} ? '编辑课程' : '添加课程'">课程表单</title>
+</head>
+<body>
+    <div layout:fragment="page-title" th:text="${course.id != null} ? '编辑课程' : '添加课程'">课程表单</div>
+    
+    <div layout:fragment="content">
+        <div class="page-card form-card">
+            <form th:action="${course.id != null} ? @{/courses/update} : @{/courses/save}" method="post">
+                <input type="hidden" name="_csrf" th:value="${_csrf_token}">
+                <input type="hidden" name="id" th:value="${course.id}">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="courseCode">课程代码 <span class="required">*</span></label>
+                        <input type="text" id="courseCode" name="courseCode" th:value="${course.courseCode}" 
+                               required th:readonly="${course.id != null}" placeholder="如：CS101">
+                    </div>
+                    <div class="form-group">
+                        <label for="courseName">课程名称 <span class="required">*</span></label>
+                        <input type="text" id="courseName" name="courseName" th:value="${course.courseName}" required placeholder="请输入课程名称">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="credit">学分</label>
+                        <input type="number" id="credit" name="credit" th:value="${course.credit}" min="0" max="10" placeholder="0-10">
+                    </div>
+                    <div class="form-group">
+                        <label for="hours">学时</label>
+                        <input type="number" id="hours" name="hours" th:value="${course.hours}" min="0" placeholder="课程总学时">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group" th:if="${user.role == 'ADMIN'}">
+                        <label for="teacherName">授课教师</label>
+                        <select id="teacherName" name="teacherName">
+                            <option value="">请选择教师</option>
+                            <option th:each="teacher : ${teachers}" 
+                                    th:value="${teacher.realName}" 
+                                    th:text="${teacher.realName}"
+                                    th:selected="${teacher.realName == course.teacherName}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group" th:if="${user.role == 'TEACHER'}">
+                        <label for="teacherNameDisplay">授课教师</label>
+                        <input type="text" id="teacherNameDisplay" th:value="${user.realName}" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="maxStudents">最大选课人数</label>
+                        <input type="number" id="maxStudents" name="maxStudents" th:value="${course.maxStudents != null ? course.maxStudents : 100}" min="1" placeholder="默认100人">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="semester">学期</label>
+                        <input type="text" id="semester" name="semester" th:value="${course.semester}" placeholder="如：2024春季">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="description">课程描述</label>
+                    <textarea id="description" name="description" rows="3" th:text="${course.description}" placeholder="请输入课程描述..."></textarea>
+                </div>
+                
+                <div class="form-actions">
+                    <a th:href="@{/courses}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> 取消
+                    </a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>
