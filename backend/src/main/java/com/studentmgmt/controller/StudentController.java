@@ -2,13 +2,16 @@ package com.studentmgmt.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.studentmgmt.common.Result;
+import com.studentmgmt.dto.ImportResult;
 import com.studentmgmt.entity.Student;
 import com.studentmgmt.entity.User;
 import com.studentmgmt.interceptor.AuthInterceptor;
 import com.studentmgmt.service.ClassService;
+import com.studentmgmt.service.ExportService;
 import com.studentmgmt.service.OperationLogService;
 import com.studentmgmt.service.StudentService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +19,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 学生管理控制器
@@ -30,6 +38,7 @@ public class StudentController {
     private final StudentService studentService;
     private final ClassService classService;
     private final OperationLogService operationLogService;
+    private final ExportService exportService;
     
     @GetMapping
     public String list(@RequestParam(defaultValue = "1") int page,
@@ -131,5 +140,59 @@ public class StudentController {
             return Result.success("删除成功");
         }
         return Result.error("删除失败");
+    }
+    
+    @GetMapping("/import/template")
+    public void downloadTemplate(HttpSession session,
+                                 HttpServletRequest request,
+                                 HttpServletResponse response) throws IOException {
+        User user = (User) session.getAttribute(AuthInterceptor.SESSION_USER);
+        
+        byte[] data = exportService.generateStudentImportTemplate();
+        String filename = "学生信息导入模板.xlsx";
+        
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", 
+            "attachment; filename=" + URLEncoder.encode(filename, StandardCharsets.UTF_8));
+        response.getOutputStream().write(data);
+        
+        operationLogService.log(user, "下载", "学生管理", "下载学生信息导入模板", request);
+        log.info("用户 {} 下载学生信息导入模板", user.getUsername());
+    }
+    
+    @PostMapping("/import")
+    @ResponseBody
+    public Result<ImportResult> importStudents(@RequestParam("file") MultipartFile file,
+                                               @RequestParam(defaultValue = "false") boolean createAccount,
+                                               HttpSession session,
+                                               HttpServletRequest request) {
+        User user = (User) session.getAttribute(AuthInterceptor.SESSION_USER);
+        
+        if (file == null || file.isEmpty()) {
+            return Result.error("请选择要导入的Excel文件");
+        }
+        
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.toLowerCase().endsWith(".xlsx")) {
+            return Result.error("仅支持 .xlsx 格式的Excel文件");
+        }
+        
+        try {
+            ImportResult result = studentService.importStudents(file.getInputStream(), createAccount);
+            
+            StringBuilder logMsg = new StringBuilder();
+            logMsg.append("批量导入学生信息：共 ").append(result.getTotalCount())
+                  .append(" 条，成功 ").append(result.getSuccessCount())
+                  .append(" 条，失败 ").append(result.getFailCount()).append(" 条");
+            operationLogService.log(user, "导入", "学生管理", logMsg.toString(), request);
+            
+            log.info("用户 {} 批量导入学生信息：共 {} 条，成功 {} 条，失败 {} 条", 
+                user.getUsername(), result.getTotalCount(), result.getSuccessCount(), result.getFailCount());
+            
+            return Result.success("导入完成", result);
+        } catch (IOException e) {
+            log.error("导入学生信息失败", e);
+            return Result.error("导入失败：" + e.getMessage());
+        }
     }
 }
