@@ -24,6 +24,12 @@
                     </button>
                 </form>
                 <div class="toolbar-right">
+                    <a th:href="@{/students/import/template}" class="btn btn-info" th:if="${user.role == 'ADMIN'}">
+                        <i class="fas fa-download"></i> 下载模板
+                    </a>
+                    <button id="importBtn" class="btn btn-warning" th:if="${user.role == 'ADMIN'}">
+                        <i class="fas fa-upload"></i> 批量导入
+                    </button>
                     <a th:href="@{/students/add}" class="btn btn-success" th:if="${user.role == 'ADMIN'}">
                         <i class="fas fa-plus"></i> 添加学生
                     </a>
@@ -98,7 +104,6 @@
         
         <script th:inline="javascript">
             document.addEventListener('DOMContentLoaded', function() {
-                // 绑定删除按钮事件
                 document.querySelectorAll('.delete-btn').forEach(function(btn) {
                     btn.addEventListener('click', async function() {
                         var id = this.getAttribute('data-id');
@@ -128,7 +133,168 @@
                         }
                     });
                 });
+                
+                var importBtn = document.getElementById('importBtn');
+                if (importBtn) {
+                    importBtn.addEventListener('click', function() {
+                        showImportDialog();
+                    });
+                }
             });
+            
+            function showImportDialog() {
+                var overlay = document.createElement('div');
+                overlay.className = 'dialog-overlay show';
+                overlay.innerHTML = `
+                    <div class="dialog-box" style="width: 480px;">
+                        <div class="dialog-icon dialog-icon-info">
+                            <i class="fas fa-upload"></i>
+                        </div>
+                        <h3 class="dialog-title">批量导入学生</h3>
+                        <p class="dialog-message" style="text-align: left;">
+                            请选择要导入的 Excel 文件（.xlsx 格式）。<br>
+                            导入前请先下载模板并按照格式填写。
+                        </p>
+                        <div style="margin: 20px 0;">
+                            <label class="btn btn-primary" style="display: inline-block; cursor: pointer; margin-bottom: 10px;">
+                                <i class="fas fa-file-excel"></i> 选择文件
+                                <input type="file" id="importFile" accept=".xlsx" style="display: none;">
+                            </label>
+                            <div id="selectedFileName" style="margin-top: 8px; font-size: 14px; color: #666;"></div>
+                        </div>
+                        <div style="margin: 15px 0; text-align: left;">
+                            <label style="display: flex; align-items: center; cursor: pointer;">
+                                <input type="checkbox" id="createAccount" style="margin-right: 8px;">
+                                同时为学生创建登录账号（默认密码：123456）
+                            </label>
+                        </div>
+                        <div class="dialog-actions">
+                            <button class="btn btn-secondary dialog-cancel">取消</button>
+                            <button class="btn btn-primary dialog-confirm" disabled>开始导入</button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(overlay);
+                
+                var fileInput = overlay.querySelector('#importFile');
+                var fileNameDiv = overlay.querySelector('#selectedFileName');
+                var confirmBtn = overlay.querySelector('.dialog-confirm');
+                
+                fileInput.addEventListener('change', function() {
+                    if (this.files && this.files.length > 0) {
+                        fileNameDiv.textContent = '已选择：' + this.files[0].name;
+                        confirmBtn.disabled = false;
+                    } else {
+                        fileNameDiv.textContent = '';
+                        confirmBtn.disabled = true;
+                    }
+                });
+                
+                overlay.querySelector('.dialog-cancel').onclick = function() {
+                    overlay.classList.remove('show');
+                    setTimeout(function() { overlay.remove(); }, 200);
+                };
+                
+                overlay.onclick = function(e) {
+                    if (e.target === overlay) {
+                        overlay.classList.remove('show');
+                        setTimeout(function() { overlay.remove(); }, 200);
+                    }
+                };
+                
+                confirmBtn.onclick = async function() {
+                    var file = fileInput.files[0];
+                    var createAccount = overlay.querySelector('#createAccount').checked;
+                    
+                    if (!file) {
+                        Toast.error('请选择要导入的文件');
+                        return;
+                    }
+                    
+                    var formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('createAccount', createAccount);
+                    formData.append('_csrf', getCsrfToken());
+                    
+                    Loading.show('正在导入，请稍候...');
+                    overlay.classList.remove('show');
+                    
+                    try {
+                        var response = await fetch('/students/import', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        var result = await response.json();
+                        Loading.hide();
+                        
+                        setTimeout(function() { overlay.remove(); }, 200);
+                        
+                        if (result.code === 200) {
+                            var data = result.data;
+                            var message = '导入完成！共 ' + data.totalCount + ' 条，成功 ' + data.successCount + ' 条';
+                            if (data.failCount > 0) {
+                                message += '，失败 ' + data.failCount + ' 条';
+                                Toast.warning(message);
+                                showImportErrors(data.errors);
+                            } else {
+                                Toast.success(message);
+                            }
+                            setTimeout(function() { location.reload(); }, 1500);
+                        } else {
+                            Toast.error(result.message || '导入失败');
+                        }
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error('网络请求失败');
+                        setTimeout(function() { overlay.remove(); }, 200);
+                    }
+                };
+            }
+            
+            function showImportErrors(errors) {
+                if (!errors || errors.length === 0) return;
+                
+                var overlay = document.createElement('div');
+                overlay.className = 'dialog-overlay show';
+                
+                var errorList = errors.map(function(err) {
+                    return '<li style="margin-bottom: 8px; padding: 8px; background: #fff5f5; border-left: 3px solid #ef4444; border-radius: 4px;">' +
+                           '<strong>第 ' + err.rowNum + ' 行</strong> - ' + err.field + '：' + err.message +
+                           '</li>';
+                }).join('');
+                
+                overlay.innerHTML = `
+                    <div class="dialog-box" style="width: 550px; max-height: 80vh;">
+                        <div class="dialog-icon dialog-icon-danger">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h3 class="dialog-title">导入失败详情</h3>
+                        <div style="max-height: 400px; overflow-y: auto; text-align: left;">
+                            <ul style="list-style: none; padding: 0; margin: 0;">
+                                ${errorList}
+                            </ul>
+                        </div>
+                        <div class="dialog-actions">
+                            <button class="btn btn-primary dialog-confirm">知道了</button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(overlay);
+                
+                overlay.querySelector('.dialog-confirm').onclick = function() {
+                    overlay.classList.remove('show');
+                    setTimeout(function() { overlay.remove(); }, 200);
+                };
+                
+                overlay.onclick = function(e) {
+                    if (e.target === overlay) {
+                        overlay.classList.remove('show');
+                        setTimeout(function() { overlay.remove(); }, 200);
+                    }
+                };
+            }
         </script>
     </div>
 </body>

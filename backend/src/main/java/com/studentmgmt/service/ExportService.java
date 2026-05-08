@@ -3,11 +3,11 @@ package com.studentmgmt.service;
 import com.studentmgmt.entity.Course;
 import com.studentmgmt.entity.Score;
 import com.studentmgmt.entity.Student;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -278,6 +278,90 @@ public class ExportService {
         
         Font font = workbook.createFont();
         font.setBold(true);
+        style.setFont(font);
+        
+        return style;
+    }
+    
+    /**
+     * 生成学生信息导入模板
+     * 
+     * <p>模板包含：
+     * <ul>
+     *   <li>第一行：表头说明（必填字段标记）</li>
+     *   <li>第二行：示例数据</li>
+     *   <li>第三行起：用户填写区域</li>
+     * </ul>
+     * 
+     * @return 模板文件字节数组
+     * @throws IOException 生成失败时抛出
+     */
+    public byte[] generateStudentImportTemplate() throws IOException {
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            
+            Sheet sheet = workbook.createSheet("学生信息");
+            
+            CellStyle headerStyle = createHeaderStyle(workbook);
+            CellStyle noteStyle = createNoteStyle(workbook);
+            CellStyle exampleStyle = createExampleStyle(workbook);
+            
+            String[] headers = {
+                "学号*", "姓名*", "性别", "出生日期", 
+                "电话", "邮箱", "班级*", "地址"
+            };
+            
+            Row headerRow = sheet.createRow(0);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+                sheet.setColumnWidth(i, 4000);
+            }
+            
+            Row noteRow = sheet.createRow(1);
+            Cell noteCell = noteRow.createCell(0);
+            noteCell.setCellValue("说明：带*为必填项，班级名称需与系统中已存在的班级一致");
+            noteCell.setCellStyle(noteStyle);
+            sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(1, 1, 0, headers.length - 1));
+            
+            String[] exampleData = {
+                "2024001", "张三", "男", "2006-09-15",
+                "13800138001", "zhangsan@example.com", "高一(1)班", "北京市海淀区"
+            };
+            Row exampleRow = sheet.createRow(2);
+            for (int i = 0; i < exampleData.length; i++) {
+                Cell cell = exampleRow.createCell(i);
+                cell.setCellValue(exampleData[i]);
+                cell.setCellStyle(exampleStyle);
+            }
+            
+            workbook.write(out);
+            log.info("学生信息导入模板生成成功");
+            return out.toByteArray();
+        }
+    }
+    
+    private CellStyle createNoteStyle(Workbook workbook) {
+        CellStyle style = workbook.createCellStyle();
+        style.setFillForegroundColor(IndexedColors.LIGHT_YELLOW.getIndex());
+        style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        style.setAlignment(HorizontalAlignment.LEFT);
+        
+        Font font = workbook.createFont();
+        font.setColor(IndexedColors.BROWN.getIndex());
+        font.setFontHeightInPoints((short) 10);
+        style.setFont(font);
+        
+        return style;
+    }
+    
+    private CellStyle createExampleStyle(Workbook workbook) {
+        CellStyle style = workbook.createCellStyle();
+        
+        Font font = workbook.createFont();
+        font.setColor(IndexedColors.GREY_50_PERCENT.getIndex());
+        font.setItalic(true);
         style.setFont(font);
         
         return style;
