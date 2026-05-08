@@ -9,6 +9,7 @@ import com.studentmgmt.service.ClassService;
 import com.studentmgmt.service.OperationLogService;
 import com.studentmgmt.service.StudentService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 /**
  * 学生管理控制器
@@ -131,5 +138,44 @@ public class StudentController {
             return Result.success("删除成功");
         }
         return Result.error("删除失败");
+    }
+    
+    @GetMapping("/import/template")
+    public void downloadTemplate(HttpServletResponse response) throws IOException {
+        byte[] data = studentService.generateImportTemplate();
+        String filename = "学生导入模板.xlsx";
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition",
+            "attachment; filename=" + URLEncoder.encode(filename, StandardCharsets.UTF_8));
+        response.getOutputStream().write(data);
+    }
+    
+    @PostMapping("/import")
+    @ResponseBody
+    public Result<?> importStudents(@RequestParam("file") MultipartFile file,
+                                    @RequestParam(defaultValue = "false") boolean createAccount,
+                                    HttpSession session,
+                                    HttpServletRequest request) {
+        User user = (User) session.getAttribute(AuthInterceptor.SESSION_USER);
+        
+        if (file.isEmpty()) {
+            return Result.error("请选择要导入的Excel文件");
+        }
+        
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || (!originalFilename.endsWith(".xlsx") && !originalFilename.endsWith(".xls"))) {
+            return Result.error("请上传Excel文件（.xlsx或.xls）");
+        }
+        
+        try {
+            Map<String, Object> result = studentService.importStudents(file, createAccount);
+            operationLogService.log(user, "导入", "学生管理",
+                "批量导入学生：成功" + result.get("successCount") + "条，失败" + result.get("failCount") + "条"
+                    + (createAccount ? "，已开通登录账号" : "，未开通登录账号"), request);
+            return Result.success("导入完成", result);
+        } catch (Exception e) {
+            log.error("导入学生数据失败", e);
+            return Result.error("导入失败：" + e.getMessage());
+        }
     }
 }
